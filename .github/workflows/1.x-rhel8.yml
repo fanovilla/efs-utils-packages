@@ -1,0 +1,47 @@
+name: Build EFS Utils 1.x RPM for RHEL 8
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Git tag to checkout from aws/efs-utils (e.g., v1.36.0)'
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux:8
+      options: --user root
+    
+    steps:
+      - name: Install dependencies
+        run: |
+          yum -y install git rpm-build make rust cargo openssl-devel gcc gcc-c++ cmake wget perl
+      
+      - name: Checkout efs-utils repository
+        run: |
+          git clone https://github.com/aws/efs-utils
+          cd efs-utils
+          git checkout ${{ inputs.tag }}
+      
+      - name: Build RPM
+        run: |
+          cd efs-utils
+          make rpm
+      
+      - name: Upload RPM as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amazon-efs-utils-rpm-rhel8
+          path: efs-utils/build/amazon-efs-utils*.rpm
+          if-no-files-found: error
+      
+      - name: Upload RPM to release
+        uses: softprops/action-gh-release@v2.4.2
+        with:
+          tag_name: ${{ inputs.tag }}-rhel8
+          files: efs-utils/build/amazon-efs-utils*.rpm
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
